@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Le Figurant — prototype</title>
+<meta name="claude:search" content="Prototype de jeu 2D vue de dessus, façon RPG rétro, où l'on incarne un figurant dans un village de romance-fantasy. On se déplace au clavier ou avec une croix tactile, on parle aux villageois avec des dialogues à choix et on fait évoluer les jauges de relation d'une noble avant un bal. Pixel art généré par code, garde-robe, jours qui passent et un roman dont le texte se trouble selon les choix.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1a0f19;--panel:rgba(36,17,34,.94);--line:#6e3c5f;--ink:#fbeff5;--mute:#d8bccb;--rose:#f29bbd;--gold:#f2cf78;--teal:#79d3c4;--neg:#e86a55}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sm{font-size:13px;color:var(--mute);margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+.top{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:10px 12px;pointer-events:none}
+.top>*{pointer-events:auto}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 16px;font-weight:800}
+.btn:hover{border-color:var(--rose)}
+</style>
+<canvas id="cv"></canvas>
+<div class="top"><span class="chip" id="day">Jour 1 / 5</span><span style="flex:1"></span><button class="btn" id="bRoman">Roman</button><button class="btn" id="bHud">Jauges</button></div>
+
+<style>
+#hud{position:fixed;top:66px;left:12px;width:258px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px 14px;font-size:13px}
+#hud.off{display:none}
+#hud h3{font:700 20px/1.1 'Cormorant Garamond',serif;margin:0;color:var(--gold)}
+.sec{margin:12px 0 4px;font-weight:800;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.sec span{font-weight:600;color:var(--mute);font-size:12px}
+.g{margin:6px 0}
+.g .l,.kv{display:flex;justify-content:space-between;gap:8px}
+.kv{margin-top:6px}.kv b{text-align:right}
+.bar{position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:3px}
+.bar i{position:absolute;top:0;bottom:0;left:0;width:0;background:var(--teal);transition:width .4s}
+.bar.c::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.45)}
+.bar i.p{left:50%;background:var(--rose)}
+.bar i.n{left:auto;right:50%;background:var(--neg)}
+.tags{color:var(--teal);font-weight:700;text-align:right}
+</style>
+<aside id="hud">
+  <h3>Jauges de test</h3>
+  <p class="sm">Cachées dans le vrai jeu.</p>
+  <div class="sec">Dame Élise <span id="eDone">disponible</span></div>
+  <div class="g"><div class="l"><span>Visibilité</span><b id="vVis">0</b></div><div class="bar" id="bVis"><i></i></div></div>
+  <div class="g"><div class="l"><span>Affection</span><b id="vAff">0</b></div><div class="bar c" id="bAff"><i class="n"></i><i class="p"></i></div></div>
+  <div class="g"><div class="l"><span>Estime</span><b id="vEst">0</b></div><div class="bar c" id="bEst"><i class="n"></i><i class="p"></i></div></div>
+  <div class="sec">Vous</div>
+  <div class="g"><div class="l"><span>Réputation au village</span><b id="vRep">0</b></div><div class="bar" id="bRep"><i></i></div></div>
+  <div class="kv"><span>Tenue</span><b id="tenue">—</b></div>
+  <div class="tags" id="tags"></div>
+  <div class="kv"><span>Objets</span><b id="objets">—</b></div>
+  <div class="kv"><span>Divergence du roman</span><b id="vDiv">0 %</b></div>
+</aside>
+
+<style>
+#toasts{position:fixed;top:66px;left:50%;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;pointer-events:none;z-index:5}
+.toast{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-weight:800;font-size:14px;white-space:nowrap;animation:tst 2.4s forwards}
+.toast.up{color:var(--rose)}.toast.down{color:#ff9e8c}.toast.gold{color:var(--gold)}
+@keyframes tst{0%{opacity:0;transform:translateY(-6px)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+#fade{position:fixed;inset:0;background:#0d060c;opacity:0;pointer-events:none;transition:opacity .35s}
+#fade.on{opacity:1}
+</style>
+<div id="toasts"></div>
+<div id="fade"></div>
+
+<style>
+#dlg{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(780px,calc(100% - 20px));background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:14px 16px 16px;display:none;gap:14px;align-items:flex-start;box-shadow:0 10px 40px rgba(0,0,0,.45);z-index:4}
+#dlg.on{display:flex}
+#dPort{width:76px;height:76px;flex:none;border-radius:12px;background:#43233f;image-rendering:pixelated;border:2px solid var(--gold)}
+.dm{flex:1}
+#dName{font:700 23px/1.1 'Cormorant Garamond',serif;color:var(--gold)}
+#dText{font-size:17px;margin:4px 0 0;min-height:2.6em}
+#dText.nar{font-style:italic;color:var(--mute)}
+#dCh{display:grid;gap:6px;margin-top:10px}
+.ch{text-align:left;min-height:44px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:15px;font-weight:600}
+.ch.sel{background:rgba(242,155,189,.2);border-color:var(--rose)}
+.ch.sel::before{content:'› ';color:var(--rose);font-weight:800}
+#dMore{position:absolute;right:16px;bottom:8px;color:var(--rose);display:none;animation:bob 1s infinite}
+@keyframes bob{50%{transform:translateY(3px)}}
+@media(max-width:560px){#dPort{width:56px;height:56px}#dText{font-size:16px}}
+</style>
+<div id="dlg"><canvas id="dPort" width="64" height="64"></canvas><div class="dm"><div id="dName"></div><p id="dText"></p><div id="dCh"></div></div><span id="dMore">▼</span></div>
+
+<style>
+#pad{position:fixed;left:14px;bottom:20px;display:none;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);z-index:3}
+.pd{background:rgba(36,17,34,.72);border:1px solid var(--line);border-radius:14px;font-size:20px;touch-action:none}
+.pd:active{background:rgba(242,155,189,.35)}
+.pu{grid-area:1/2}.pl{grid-area:2/1}.pr{grid-area:2/3}.pdn{grid-area:3/2}
+#abtn{position:fixed;right:22px;bottom:44px;width:80px;height:80px;border-radius:50%;display:none;background:var(--rose);color:#2a1424;font-weight:800;font-size:26px;border:3px solid rgba(255,255,255,.25);touch-action:none;z-index:3}
+body.touch #pad{display:grid}body.touch #abtn{display:block}
+body.busy #pad,body.busy #abtn{visibility:hidden}
+</style>
+<div id="pad"><button class="pd pu" data-d="1" aria-label="Haut">▲</button><button class="pd pl" data-d="2" aria-label="Gauche">◀</button><button class="pd pr" data-d="3" aria-label="Droite">▶</button><button class="pd pdn" data-d="0" aria-label="Bas">▼</button></div>
+<button id="abtn" aria-label="Parler ou interagir">A</button>
+
+<style>
+#modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(14,6,13,.74);padding:16px;overflow:auto;z-index:10;touch-action:auto}
+#modal.on{display:grid}
+.card{max-width:580px;width:100%;background:#2b1428;border:2px solid var(--line);border-radius:22px;padding:24px 24px 22px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h1{font:700 48px/1.02 'Cormorant Garamond',serif;margin:6px 0 2px;color:var(--gold)}
+.card h1.sm2{font-size:38px}
+.lede{color:var(--rose);font-weight:800;margin:0 0 12px}
+.card p{margin:10px 0}
+.todo{margin:10px 0;padding-left:20px}.todo li{margin:4px 0}
+.keys{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 12px;font-size:14px}
+.go{width:100%;min-height:52px;margin-top:8px;border:0;border-radius:14px;background:var(--rose);color:#2a1424;font-weight:800;font-size:18px}
+.art{display:flex;gap:18px;justify-content:center;align-items:flex-end;background:#3a1c36;border-radius:16px;padding:14px 10px 8px}
+.art figure{margin:0;text-align:center;font-size:13px;color:var(--mute)}
+.art canvas{width:80px;height:120px;image-rendering:pixelated;display:block}
+.page{background:#f5eee3;color:#2b1a26;border-radius:8px;padding:20px 22px;font:20px/1.55 'Cormorant Garamond',serif;box-shadow:inset 0 0 0 1px #d9c8b4}
+.page h2{font:700 26px/1.1 'Cormorant Garamond',serif;margin:2px 0 12px;color:#6d1f3f}
+.bk{font:700 13px Nunito,sans-serif;color:#8a6b7a;margin:0}
+.blur{filter:blur(4px);opacity:.7}
+.torn{display:block;margin-top:14px;color:#9b7f8b;font-style:italic}
+.st{font:600 14px Nunito,sans-serif;color:#6d1f3f;margin:14px 0 0}
+.sum{display:grid;grid-template-columns:1fr auto;gap:4px 14px;background:rgba(255,255,255,.06);border-radius:12px;padding:12px 14px;font-size:14px}
+.sum b{text-align:right}
+</style>
+<div id="modal" class="on"><div class="card" id="mCard">
+  <div class="art"><figure><canvas id="artE" width="80" height="120"></canvas>Élise, l’héroïne</figure><figure><canvas id="artP" width="80" height="120"></canvas>Vous, le figurant</figure></div>
+  <h1>Le Figurant</h1>
+  <p class="lede">Prototype jouable · le village de Valcourt</p>
+  <p>Vous êtes un simple figurant du roman <i>La Rose et l’Épée</i>. Au bal de printemps, le soir du jour 5, l’héroïne Élise de Valcourt doit danser avec le chevalier Aurèle. Vous connaissez la suite… pour l’instant.</p>
+  <ul class="todo">
+    <li>Parlez aux habitants. Élise se tient près de la fontaine : une interaction avec elle par jour.</li>
+    <li>Changez de tenue ou d’apparence chez vous, la maison au toit violet.</li>
+    <li>Dormez chez vous pour passer au jour suivant.</li>
+    <li>Ouvrez le Roman pour voir l’histoire se troubler à mesure que vous la changez.</li>
+  </ul>
+  <p class="keys">Clavier : flèches ou ZQSD pour marcher, E ou Espace pour parler, R pour le roman, J pour les jauges. Mobile : croix directionnelle et bouton A.</p>
+  <button class="go" data-act="start">Entrer dans l’histoire</button>
+  <p class="sm" style="margin-top:10px">Graphismes provisoires générés par le code, en attendant ceux d’Arthy.</p>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const TS=16,MW=30,MH=24;
+const T={G:0,PATH:1,TREE:2,WATER:3,FLOW:4,HEDGE:5,GATE:6,ROSE:7,PAVE:8,BLD:9,BENCH:10};
+const SOLID=new Set([T.TREE,T.WATER,T.HEDGE,T.ROSE,T.BLD,T.BENCH]);
+const DX=[0,0,-1,1],DY=[1,-1,0,0],OPP=[1,0,3,2];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const shade=(h,f)=>{const n=parseInt(h.slice(1),16);const m=v=>Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));return'#'+((1<<24)|(m(n>>16)<<16)|(m(n>>8&255)<<8)|m(n&255)).toString(16).slice(1)};
+let seed=1234;
+const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Carte ---------- */
+const map=Array.from({length:MH},()=>new Array(MW).fill(T.G));
+const setT=(x,y,t)=>{map[y][x]=t};
+const fill=(x0,y0,x1,y1,t)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)setT(x,y,t)};
+fill(0,0,MW-1,0,T.TREE);fill(0,MH-1,MW-1,MH-1,T.TREE);fill(0,0,0,MH-1,T.TREE);fill(MW-1,0,MW-1,MH-1,T.TREE);
+fill(1,14,28,15,T.PATH);fill(1,20,28,20,T.PATH);
+fill(9,1,9,8,T.HEDGE);fill(21,1,21,8,T.HEDGE);fill(9,8,21,8,T.HEDGE);setT(15,8,T.GATE);
+fill(15,5,15,7,T.PATH);
+[[11,6],[12,6],[18,6],[19,6]].forEach(([x,y])=>setT(x,y,T.ROSE));
+fill(12,9,18,13,T.PAVE);fill(14,10,16,12,T.WATER);setT(12,9,T.BENCH);setT(18,9,T.BENCH);
+[[2,2],[4,3],[6,2],[3,6],[7,5],[5,8],[2,9],[8,3],[23,2],[25,4],[27,2],[24,7],[27,6],[26,8],[28,11],[10,11],[20,12],[10,17],[19,16],[1,17],[28,17],[8,22],[20,22]].forEach(([x,y])=>setT(x,y,T.TREE));
+[[10,7],[11,7],[19,7],[20,7],[10,5],[20,5],[11,16],[13,19],[16,17],[18,19],[12,17],[17,16],[3,21],[6,22],[11,21],[14,22],[17,21],[23,22],[25,21],[27,22],[2,12],[9,10],[20,10],[24,9],[5,5]].forEach(([x,y])=>setT(x,y,T.FLOW));
+
+const blds=[
+  {id:'boul',x:3,y:10,w:5,h:4,roof:'#c0573f',wall:'#efdcb8',door:{x:5,y:13},sign:'pain',chim:1,act:()=>N(null,'La boulangerie de Marthe. Ça sent le pain chaud… mais aujourd’hui, Marthe vend devant sa porte.')},
+  {id:'mais',x:22,y:10,w:5,h:4,roof:'#4c74b0',wall:'#e9e0cf',door:{x:24,y:13},act:()=>N(null,'Une maison silencieuse. Personne ne répond.')},
+  {id:'home',x:3,y:16,w:5,h:4,roof:'#8a5bb0',wall:'#f1e4cc',door:{x:5,y:19},chim:1,act:()=>{player.dir=0;return homeMenu()}},
+  {id:'lib',x:22,y:16,w:5,h:4,roof:'#3c8c6b',wall:'#ece2cf',door:{x:24,y:19},sign:'livre',act:()=>N(null,'La librairie d’Anselme. Une pancarte indique : « Fermé, je suis juste devant. »')},
+  {id:'manor',x:12,y:1,w:7,h:4,roof:'#5b3d78',wall:'#f1eadf',door:{x:15,y:4},big:1,chim:1,sign:'blason',doorC:'#4a2c3c',act:()=>N(null,'Les lourdes portes du manoir sont closes. Ce n’est pas encore votre chapitre.')}
+];
+blds.forEach(b=>fill(b.x,b.y,b.x+b.w-1,b.y+b.h-1,T.BLD));
+
+/* ---------- Sol pré-rendu ---------- */
+const ground=mk(MW*TS,MH*TS),g=ground.getContext('2d');
+const px=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+const pathLike=(x,y)=>{const t=map[y]?.[x];return t===undefined||[T.PATH,T.GATE,T.PAVE,T.BENCH,T.WATER,T.BLD].includes(t)};
+function grass(X,Y){px(X,Y,16,16,'#6cbf5a');for(let i=0;i<5;i++)px(X+Math.floor(rnd()*15),Y+Math.floor(rnd()*14),1,2,rnd()<.5?'#5aa94b':'#86d26e')}
+function pathT(X,Y,x,y){px(X,Y,16,16,'#dccba2');for(let i=0;i<4;i++)px(X+Math.floor(rnd()*15),Y+Math.floor(rnd()*15),1,1,rnd()<.5?'#c6b388':'#ece1c3');const e='#bba77c';if(!pathLike(x,y-1))px(X,Y,16,1,e);if(!pathLike(x,y+1))px(X,Y+15,16,1,e);if(!pathLike(x-1,y))px(X,Y,1,16,e);if(!pathLike(x+1,y))px(X+15,Y,1,16,e)}
+function paveT(X,Y,y){px(X,Y,16,16,'#d3ccbf');const o=(y%2)*4,l='#aaa295';px(X,Y+7,16,1,l);px(X,Y+15,16,1,l);for(let k=0;k<2;k++){px(X+(o+k*8)%16,Y,1,7,l);px(X+(o+4+k*8)%16,Y+8,1,7,l)}px(X+2,Y+2,2,1,'#e6e0d5');px(X+10,Y+10,2,1,'#e6e0d5')}
+function flowers(X,Y){grass(X,Y);const cols=['#f6a5c0','#fff3a8','#ffffff','#c9a3f0'];for(let i=0;i<3;i++){const cx=X+2+Math.floor(rnd()*11),cy=Y+2+Math.floor(rnd()*11),c=cols[Math.floor(rnd()*4)];px(cx-1,cy,3,1,c);px(cx,cy-1,1,3,c);px(cx,cy,1,1,c==='#fff3a8'?'#e07a3c':'#f2c94c')}}
+function hedge(X,Y){px(X,Y,16,16,'#3c8a45');px(X,Y,16,2,'#58ad5e');px(X,Y+14,16,2,'#2b6633');for(let i=0;i<6;i++)px(X+Math.floor(rnd()*14),Y+2+Math.floor(rnd()*11),2,2,rnd()<.5?'#4fa056':'#327a3a')}
+function roseB(X,Y){grass(X,Y);px(X+2,Y+4,12,11,'#3f8f47');px(X+1,Y+6,14,7,'#3f8f47');px(X+3,Y+3,10,2,'#58ad5e');px(X+2,Y+14,12,1,'#2b6633');[[4,6],[9,5],[6,10],[11,9]].forEach(([a,b])=>{px(X+a,Y+b,2,2,'#fffaf3');px(X+a+1,Y+b+1,1,1,'#efd2da')})}
+function bench(X,Y){px(X+1,Y+6,14,4,'#8a5a36');px(X+1,Y+6,14,1,'#a8744b');px(X+2,Y+10,2,3,'#5e3c22');px(X+12,Y+10,2,3,'#5e3c22')}
+for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=map[y][x],X=x*TS,Y=y*TS;
+  if(t===T.PATH||t===T.GATE)pathT(X,Y,x,y);
+  else if(t===T.PAVE||t===T.WATER)paveT(X,Y,y);
+  else if(t===T.BENCH){paveT(X,Y,y);bench(X,Y)}
+  else if(t===T.FLOW)flowers(X,Y);
+  else if(t===T.HEDGE)hedge(X,Y);
+  else if(t===T.ROSE)roseB(X,Y);
+  else grass(X,Y);
+}
+
+/* ---------- Arbres et bâtiments ---------- */
+const treeC=mk(16,24);{const x=treeC.getContext('2d');x.fillStyle='rgba(20,8,24,.25)';x.fillRect(3,21,10,3);x.fillStyle='#6b4a2e';x.fillRect(6,14,4,9);x.fillStyle='#553a24';x.fillRect(6,14,1,9);
+  for(let y=0;y<19;y++)for(let X=0;X<16;X++){const dx=X-7.5,dy=y-8.5,d=Math.hypot(dx,dy*1.05);if(d<=7.9){let c='#3f9a4b';if(d>7)c='#245c2e';else if(dx+dy>4)c='#2f7a3b';else if(dx+dy<-5&&d<6)c='#61c463';else if(rnd()<.12)c='#4fae55';x.fillStyle=c;x.fillRect(X,y,1,1)}}}
+function makeBld(b){const W=b.w*16,H=b.h*16+6,c=mk(W,H),x=c.getContext('2d'),R=b.roof,rh=Math.round(H*.5);
+  const p=(a,bb,w,h,col)=>{x.fillStyle=col;x.fillRect(a,bb,w,h)};
+  p(0,0,W,rh,R);
+  for(let r=0;r<rh;r+=4){p(0,r+3,W,1,shade(R,-.22));for(let k=((r/4)%2)*3;k<W;k+=6)p(k,r,1,3,shade(R,-.12))}
+  p(0,0,W,2,shade(R,.25));p(0,rh-2,W,2,shade(R,-.4));p(0,0,1,rh,shade(R,-.3));p(W-1,0,1,rh,shade(R,-.3));
+  if(b.chim){p(W-14,1,6,10,'#8d8577');p(W-15,0,8,3,'#5f584f')}
+  const wy=rh,wh=H-rh,beam='#5a3b26';
+  p(1,wy,W-2,wh,b.wall);p(1,wy,W-2,2,beam);p(1,wy,2,wh,beam);p(W-3,wy,2,wh,beam);
+  for(let k=1;k<b.w;k++)p(k*16-1,wy,2,wh-4,beam);
+  p(1,H-4,W-2,4,'#8f877a');p(1,H-4,W-2,1,'#6d6558');
+  const dc=b.door.x-b.x;
+  for(let k=0;k<b.w;k++){if(k===dc)continue;const wx=k*16+4,y2=wy+6;p(wx,y2,8,9,beam);p(wx+1,y2+1,6,7,'#8fc6e8');p(wx+1,y2+1,6,2,'#cfeafa');p(wx+3,y2+1,1,7,beam);p(wx+1,y2+4,6,1,beam);
+    p(wx,y2+9,8,2,'#6e4a2c');p(wx+1,y2+8,2,1,'#f29bbd');p(wx+5,y2+8,2,1,b.big?'#ffffff':'#f2cf78')}
+  const dx=dc*16+3,dh=Math.min(18,wh-5),dy=H-4-dh,dcol=b.doorC||'#7a4a2b';
+  p(dx-1,dy-1,12,dh+1,beam);p(dx,dy,10,dh,dcol);for(let k=2;k<10;k+=3)p(dx+k,dy+1,1,dh-1,shade(dcol,-.25));p(dx,dy,1,1,beam);p(dx+9,dy,1,1,beam);p(dx+7,dy+Math.floor(dh/2),1,2,'#f2cf78');
+  if(b.sign==='pain'){p(dx+1,dy-8,8,6,'#f0cf7a');p(dx+2,dy-6,6,3,'#b9773c');p(dx+3,dy-6,1,1,'#e0a05c')}
+  if(b.sign==='livre'){p(dx+1,dy-8,8,6,'#e8dcc4');p(dx+2,dy-7,6,4,'#5d4b80');p(dx+5,dy-7,1,4,'#e8dcc4')}
+  if(b.sign==='blason'){p(dx+2,dy-9,6,7,'#f0cf7a');p(dx+3,dy-8,4,5,'#7d1f43');p(dx+4,dy-7,2,2,'#ffffff')}
+  return c}
+blds.forEach(b=>b.c=makeBld(b));
+const trees=[];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(map[y][x]===T.TREE)trees.push({k:y,img:treeC,X:x*16,Y:y*16-8});
+const statics=trees.concat(blds.map(b=>({k:b.y+b.h-1,img:b.c,X:b.x*16,Y:b.y*16-6})));
+
+/* ---------- Personnages (calques : corps, cheveux, tenue) ---------- */
+function charFrame(L,dir,f){
+  const W=16,H=24,P=Array.from({length:H},()=>new Array(W).fill(null));
+  const r=(x0,y0,x1,y1,c)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const yy=y+2;if(x>=0&&x<W&&yy>=0&&yy<H)P[yy][x]=c}};
+  const sk=L.skin,hr=L.hair,tp=L.top,t2=L.top2||shade(L.top,.3),bt=L.bottom,sh=L.shoes||'#3a2a20',tpd=shade(tp,-.18),ey=L.eye||'#4a6fa5',EYE='#2b1d33',BL='#f3a6b4';
+  const side=dir===3,back=dir===1,st=L.style;
+  if(L.dress){
+    if(side){r(5,14,10,15,bt);r(4,16,11,18,bt);const sw=f===1?1:0;r(3+sw,19,11+sw,19,shade(bt,-.2))}
+    else{r(4,14,11,15,bt);r(3,16,12,18,bt);const sw=f===1?-1:f===2?1:0;r(2+sw,19,13+sw,19,shade(bt,-.2))}
+  }else if(side){
+    if(f===0){r(6,16,9,18,bt);r(6,19,10,19,sh)}
+    else if(f===1){r(5,16,6,18,shade(bt,-.2));r(8,16,10,18,bt);r(4,19,6,19,sh);r(9,19,11,19,sh)}
+    else{r(6,16,7,18,shade(bt,-.2));r(8,16,9,18,bt);r(6,19,7,19,sh);r(8,19,10,19,sh)}
+  }else{const lu=f===1?1:0,ru=f===2?1:0;r(5,16,6,18-lu,bt);r(5,19-lu,6,19-lu,sh);r(9,16,10,18-ru,bt);r(9,19-ru,10,19-ru,sh)}
+  const tb=L.dress?13:15;
+  if(side){r(5,10,10,tb,tp);r(5,10,5,tb,tpd);if(!L.dress)r(5,14,10,14,t2);r(6,10,10,10,t2)}
+  else{r(4,10,11,tb,tp);r(11,10,11,tb,tpd);if(!L.dress)r(4,14,11,14,t2);r(5,10,10,10,t2);if(!back)r(7,10,8,10,sk)}
+  if(side){const ax=f===1?9:f===2?5:7;r(ax,10,ax+1,13,shade(tp,-.28));r(ax,14,ax+1,14,sk)}
+  else{r(3,10,3,13,tpd);r(12,10,12,13,tpd);r(3,14,3,14,sk);r(12,14,12,14,sk)}
+  if(side)r(5,3,11,9,sk);else r(4,3,11,9,sk);
+  if(L.hat){const ht=L.hat,hd=shade(ht,-.25);
+    if(side){r(5,1,10,1,ht);r(4,2,11,4,ht);r(4,5,12,5,hd);r(4,6,6,8,hr)}
+    else{r(5,1,10,1,ht);r(4,2,11,4,ht);r(3,5,12,5,hd);if(back)r(4,6,11,9,hr)}
+    r(6,2,7,2,shade(ht,.35));
+  }else if(back){
+    r(5,2,10,2,hr);r(4,3,11,9,hr);r(3,4,3,8,hr);r(12,4,12,8,hr);
+    if(st==='long'){r(4,10,11,13,hr);r(3,9,3,12,hr);r(12,9,12,12,hr)}
+    if(st==='chignon')r(6,0,9,1,hr);
+    r(6,3,7,3,shade(hr,.25));
+  }else if(side){
+    r(5,2,10,2,hr);r(4,3,11,4,hr);r(4,5,7,9,hr);r(11,5,11,5,hr);r(8,5,8,5,hr);
+    if(st==='long')r(4,10,6,13,hr);
+    if(st==='chignon')r(3,1,5,3,hr);
+    r(7,3,8,3,shade(hr,.25));
+  }else{
+    r(5,2,10,2,hr);r(4,3,11,4,hr);r(4,5,5,5,hr);r(10,5,11,5,hr);r(7,5,7,5,hr);
+    if(st==='long'){r(3,4,3,12,hr);r(12,4,12,12,hr);r(4,10,4,12,hr);r(11,10,11,12,hr)}else{r(3,4,3,7,hr);r(12,4,12,7,hr)}
+    if(st==='chignon')r(6,0,9,1,hr);
+    r(6,3,7,3,shade(hr,.25));
+  }
+  if(!back){
+    if(side){r(10,6,10,6,EYE);r(10,7,10,7,ey);if(L.blush)r(9,8,9,8,BL)}
+    else{r(6,6,6,6,EYE);r(9,6,9,6,EYE);r(6,7,6,7,ey);r(9,7,9,7,ey);if(L.blush){r(5,8,5,8,BL);r(10,8,10,8,BL)}}
+  }
+  const OUT='#24182b',Q=P.map(row=>row.slice());
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!P[y][x]&&((P[y-1]&&P[y-1][x])||(P[y+1]&&P[y+1][x])||P[y][x-1]||P[y][x+1]))Q[y][x]=OUT;
+  for(let x=4;x<=11;x++)if(!Q[22][x])Q[22][x]='rgba(20,8,24,.3)';
+  for(let x=5;x<=10;x++)if(!Q[23][x])Q[23][x]='rgba(20,8,24,.3)';
+  const c=mk(W,H),cx=c.getContext('2d');
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(Q[y][x]){cx.fillStyle=Q[y][x];cx.fillRect(x,y,1,1)}
+  return c;
+}
+function mirror(src){const c=mk(16,24),x=c.getContext('2d');x.translate(16,0);x.scale(-1,1);x.drawImage(src,0,0);return c}
+function makeChar(L){const fr=[[],[],[],[]];for(const d of [0,1,3])for(let f=0;f<3;f++)fr[d][f]=charFrame(L,d,f);fr[2]=fr[3].map(mirror);return fr}
+function portrait(fr){const c=mk(64,64),x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(fr[0][0],0,1,16,16,0,0,64,64);return c}
+
+const SKINS=['#f6d7bd','#e9b98f','#c68a5f','#8a5a3c'];
+const HAIRS=[['#3d2617','bruns'],['#e2b04f','blonds'],['#b8472c','roux'],['#24202e','noirs'],['#d9d4e4','argentés']];
+const STYLES=[['court','courte'],['long','longue'],['chignon','en chignon']];
+const OUTFITS={
+  roturier:{name:'Tenue de roturier',tags:['roturier','simple'],elg:10,top:'#8a6a48',top2:'#d9c9a3',bottom:'#5d5b70',shoes:'#3a2a20'},
+  bourgeois:{name:'Pourpoint de bourgeois',tags:['bourgeois','soigné'],elg:45,top:'#2f6f7c',top2:'#f0cf7a',bottom:'#38364a',shoes:'#2a1e18'},
+  noble:{name:'Habit de cour',tags:['noble','élégant'],elg:85,top:'#7d1f43',top2:'#f2d27c',bottom:'#efe8dc',shoes:'#22182a'}
+};
+
+/* ---------- État ---------- */
+const fresh=()=>({day:1,outfit:'roturier',hair:0,hstyle:0,skin:0,rep:0,items:{rose:false,toupie:false},quest:'none',gateOpen:false,roseToday:false,eliseDone:false,invited:false,roses:0,hint:0,toupieFound:false,e:{vis:0,aff:0,est:0}});
+let S=fresh();
+const playerLook=()=>Object.assign({skin:SKINS[S.skin],hair:HAIRS[S.hair][0],style:STYLES[S.hstyle][0],eye:'#5a7fb8'},OUTFITS[S.outfit]);
+const ent=(o)=>Object.assign({tx:o.x,ty:o.y,fx:o.x,fy:o.y,moving:false,prog:0,step:0,speed:5,home:[o.x,o.y,o.dir]},o);
+const player=ent({x:5,y:20,dir:0,turn:0,just:false});
+function refreshPlayer(){player.frames=makeChar(playerLook())}
+refreshPlayer();
+
+const npcs=[
+  ent({id:'elise',name:'Dame Élise de Valcourt',x:13,y:11,dir:3,look:{skin:'#f8dfca',hair:'#f0c46e',style:'long',eye:'#4f8fc0',blush:1,top:'#a8d0ee',top2:'#ffffff',bottom:'#c4e2f6',dress:1}}),
+  ent({id:'marthe',name:'Marthe, la boulangère',x:7,y:14,dir:0,look:{skin:'#eab48c',hair:'#6e3f22',style:'chignon',eye:'#5b3a22',blush:1,top:'#d9774c',top2:'#f4ead6',bottom:'#efe3cc',dress:1}}),
+  ent({id:'bastien',name:'Bastien, garde du manoir',x:16,y:9,dir:0,look:{skin:'#d7a07a',hair:'#3d2617',style:'court',eye:'#3b2a20',hat:'#a3acb8',top:'#3e59a2',top2:'#f0cf7a',bottom:'#4b4a57',shoes:'#2b2a33'}}),
+  ent({id:'leon',name:'Le petit Léon',x:14,y:17,dir:0,speed:3.2,wander:[11,16,18,19],wt:2,look:{skin:'#f1c9a6',hair:'#e2a84a',style:'court',eye:'#5b7a3a',blush:1,top:'#e2584c',top2:'#ffd27a',bottom:'#3f5e93',shoes:'#4a3020'}}),
+  ent({id:'anselme',name:'Anselme, le libraire',x:26,y:20,dir:0,look:{skin:'#e8c4a2',hair:'#ece8e0',style:'court',eye:'#5a4a7a',top:'#5d4b80',top2:'#d8bf6e',bottom:'#4f406e',dress:1}})
+];
+npcs.forEach(n=>{n.frames=makeChar(n.look);n.port=portrait(n.frames)});
+const NP=id=>npcs.find(n=>n.id===id);
+
+/* ---------- Effets, notifications, jauges ---------- */
+const LAB={vis:'Visibilité',aff:'Affection',est:'Estime',rep:'Réputation'};
+function toast(t,cls){const d=document.createElement('div');d.className='toast '+(cls||'');d.textContent=t;$('toasts').appendChild(d);setTimeout(()=>d.remove(),2400)}
+function eff(o){for(const k in o){const v=o[k];if(k==='rep')S.rep=clamp(S.rep+v,0,100);else S.e[k]=clamp(S.e[k]+v,k==='vis'?0:-100,100);toast((v>0?'+':'')+v+' '+LAB[k]+(k==='rep'?'':' (Élise)'),v>0?'up':'down')}hud()}
+function div(){const e=S.e;return clamp(Math.max(0,e.vis-20)/80*.2+Math.max(0,e.aff)/60*.55+Math.max(0,-e.aff)/60*.5+(S.invited?.25:0),0,1)}
+function setBar(id,v,c){const b=$(id);if(c){b.querySelector('.p').style.width=Math.max(0,v)/2+'%';b.querySelector('.n').style.width=Math.max(0,-v)/2+'%'}else b.querySelector('i').style.width=v+'%'}
+function hud(){const e=S.e;
+  setBar('bVis',e.vis);setBar('bAff',e.aff,1);setBar('bEst',e.est,1);setBar('bRep',S.rep);
+  $('vVis').textContent=e.vis;$('vAff').textContent=e.aff;$('vEst').textContent=e.est;$('vRep').textContent=S.rep;
+  $('tenue').textContent=OUTFITS[S.outfit].name;$('tags').textContent=OUTFITS[S.outfit].tags.join(' · ');
+  $('objets').textContent=[S.items.rose&&'rose blanche',S.items.toupie&&'toupie',S.invited&&'invitation au bal'].filter(Boolean).join(', ')||'—';
+  $('vDiv').textContent=Math.round(div()*100)+' %';
+  $('eDone').textContent=S.eliseDone?'déjà vue aujourd’hui':'disponible';
+  $('day').textContent=S.day<5?`Jour ${S.day}/5 · bal le soir du jour 5`:'Jour 5 · le bal est ce soir';
+}
+
+/* ---------- Dialogues (données : texte, choix, conditions, effets) ---------- */
+const N=(who,text,choices,o)=>Object.assign({who,text,choices},o||{});
+const C=(t,fn,cond)=>({t,fn,cond});
+
+function eliseTalk(){
+  const E=NP('elise'),e=S.e;
+  if(S.eliseDone)return N(null,'Élise est absorbée par sa conversation avec sa dame de compagnie. Elle ne vous accordera plus d’attention aujourd’hui.');
+  const done=extra=>{S.eliseDone=true;if(extra)S.e.vis=clamp(S.e.vis+8,0,100);hud()};
+  if(e.aff<=-40)return N(null,'Élise détourne ostensiblement les yeux en vous voyant arriver.',[
+    C('Présenter des excuses sincères',()=>{done();eff({aff:12,est:5});return N(E,'« …Je les entends. Cela ne veut pas dire que je les accepte. »')}),
+    C('La provoquer encore',()=>{done();eff({aff:-10});return N(E,'« Garde ! Cet individu m’importune ! »')}),
+    C('Passer votre chemin',()=>null)]);
+  if(e.vis<20){const el=OUTFITS[S.outfit].elg;
+    return N(null,'Une jeune noble contemple la fontaine : Dame Élise de Valcourt, l’héroïne du roman. Elle ne semble pas vous avoir remarqué.',[
+      C('Saluer poliment',()=>{done();const b=el>=80?12:el>=40?5:0;eff({vis:10+b,est:5});
+        return el>=80?N(E,'« Oh… bonjour. Pardonnez-moi, je ne crois pas que nous ayons été présentés ? »'):el>=40?N(E,'« Bonjour. » Elle vous adresse un sourire poli, déjà distrait.'):N(null,'Elle hoche vaguement la tête sans quitter l’eau des yeux. Une tenue de roturier ne retient guère le regard d’une Valcourt.')}),
+      C('Faire une révérence théâtrale',()=>{done();eff({vis:20,aff:5,est:-5});return N(E,'Elle étouffe un rire derrière son éventail. « Quelle… entrée en matière. »')}),
+      C('L’éclabousser « par accident »',()=>{done();eff({vis:25,aff:-20,est:-10});return N(E,'« Ma robe ! Mais regardez donc où vous mettez les pieds ! »')}),
+      C('Ne rien faire',()=>null)]);
+  }
+  const intro=e.aff>=40?'Élise vous sourit en vous voyant arriver.':e.aff>=10?'Élise vous reconnaît et incline légèrement la tête.':'Élise vous reconnaît. Son regard est poli, sans plus.';
+  return N(null,intro,[
+    C('Complimenter sa tenue',()=>{done(1);if(S.e.est<0){eff({aff:3});return N(E,'« C’est aimable. » Le ton est glacial.')}eff({aff:10,est:-2});return N(E,'« Vous trouvez ? C’est ma mère qui l’a choisie… mais merci. »')}),
+    C('Parler de poésie et de romans de chevalerie',()=>{done(1);eff({est:12,aff:5,vis:5});return N(E,'« Vous avez lu La Rose et l’Épée ? Personne ne lit ça, ici ! » Ses yeux brillent.')}),
+    C('Demander des nouvelles du chevalier Aurèle',()=>{done(1);eff({vis:5});return S.e.aff>=30?N(E,'« Aurèle… » Elle hésite. « Je ne sais plus très bien ce que j’en pense. »'):N(E,'« Aurèle ? Il est… parfait. Tout le monde le dit. » Elle rougit légèrement.')}),
+    C('Critiquer le chevalier Aurèle',()=>{done(1);if(S.e.aff>=40){eff({aff:5,est:5});return N(E,'Elle baisse la voix. « …Vous n’avez peut-être pas tort. »')}eff({aff:-15,est:-5});return N(E,'« Comment osez-vous ? Le chevalier Aurèle est un homme d’honneur ! »')}),
+    C('Offrir une rose blanche',()=>{done(1);S.items.rose=false;const a=S.roses?10:20;S.roses++;eff({aff:a,est:5});return N(E,a===20?'« Une rose du jardin des Valcourt ? Vous êtes entré au manoir ?! » Elle la serre contre elle sans s’en rendre compte.':'« Encore une ? » Elle sourit malgré elle. « Vous allez dévaliser notre jardin. »')},()=>S.items.rose),
+    C('Parler du bal de printemps',()=>{done(1);if(S.invited)return N(E,'« Vous viendrez, n’est-ce pas ? »');
+      if(S.e.vis>=40&&S.e.aff>=35){S.invited=true;eff({aff:5});toast('Invitation au bal obtenue','gold');hud();return N(E,'Elle hésite, puis glisse un carton doré dans votre main. « Venez. Je… voudrais vous y voir. »')}
+      eff({vis:3});return N(E,'« Le bal ? J’y danserai avec le chevalier Aurèle, comme il se doit. »')}),
+    C('Se moquer d’elle',()=>{done(1);eff({aff:-20,est:-10});return N(E,'« Je ne vous permets pas ! » Elle vous tourne le dos.')}),
+    C('Au revoir',()=>null)]);
+}
+function rumor(){const e=S.e;let r;
+  if(S.invited)r='« Il paraît que Dame Élise a fait porter une invitation à quelqu’un du village. Du jamais vu ! »';
+  else if(e.aff>=40)r='« On dit que Dame Élise sourit à un inconnu près de la fontaine… Ce ne serait pas vous, par hasard ? »';
+  else if(e.aff<=-40)r='« Tout le village sait que Dame Élise ne peut plus vous voir en peinture. Qu’avez-vous donc fait ? »';
+  else if(e.vis>=20)r='« Dame Élise a demandé votre nom à sa dame de compagnie. Si, si, je vous assure ! »';
+  else r='« On dit que Dame Élise épousera le chevalier Aurèle. Un vrai conte de fées, comme dans les livres ! »';
+  return (S.rep>=30?'« Le petit Léon raconte partout que vous avez retrouvé sa toupie ! » ':'')+r}
+function martheTalk(){const M=NP('marthe');
+  return N(M,'« Bonjour ! Du pain frais, des brioches… et des nouvelles, si ça vous chante ! »',[
+    C('Quelles sont les nouvelles ?',()=>N(M,rumor())),
+    C('Acheter une brioche',()=>N(M,S.outfit==='noble'?'« Pour vous, monseigneur, la plus dorée ! » Elle esquisse une révérence.':'« Tenez, toute chaude ! »')),
+    C('Au revoir',()=>null)])}
+function openGate(){S.gateOpen=true;toast('La grille du manoir est ouverte','gold')}
+function bastienTalk(){const B=NP('bastien');
+  if(S.gateOpen)return N(B,'« Circulez. Et ne touchez pas aux roses. »');
+  if(S.outfit==='noble'){openGate();return N(B,'« Monseigneur ! Pardonnez-moi, je ne vous avais pas reconnu. Je vous ouvre. »')}
+  if(S.rep>=30){openGate();return N(B,'« C’est toi qui as retrouvé la toupie du petit Léon ? … Bon. File, et pas de bêtises. »')}
+  return N(B,S.outfit==='bourgeois'?'« Le domaine des Valcourt n’est pas ouvert aux marchands. Revenez avec une invitation. »':'« Passe ton chemin, manant. »',[
+    C('Insister',()=>N(B,'« Insiste encore, et tu dormiras au cachot. »')),C('Partir',()=>null)])}
+function leonTalk(){const L=NP('leon');
+  if(S.quest==='done')return N(L,'« Regarde, regarde, elle tourne ! »');
+  if(S.items.toupie)return N(L,'« MA TOUPIE ! Tu l’as trouvée ?! »',[
+    C('Lui rendre sa toupie',()=>{S.items.toupie=false;S.quest='done';eff({rep:30});return N(L,'« Merci merci merci ! Je vais le dire à tout le monde ! »')}),
+    C('La garder encore un peu',()=>N(L,'« Hé ! Rends-la-moi ! »'))]);
+  if(S.quest==='active')return N(L,'« Tu l’as trouvée ? Elle est tombée dans les fleurs, tout en bas à droite du village ! »');
+  return N(L,'« Snif… J’ai perdu ma toupie dans les fleurs, tout en bas à droite du village… »',[
+    C('Je vais la chercher',()=>{S.quest='active';return N(L,'« C’est vrai ?! T’es gentil ! »')}),
+    C('Débrouille-toi',()=>{eff({rep:-5});return N(L,'« T’es méchant… »')})])}
+const HINTS=['« Les nobles jugent d’abord l’habit. Le reste vient après. »','« Le garde du manoir a un faible pour ceux qui aident les enfants du village. »','« Les roses blanches des Valcourt sont célèbres… et bien gardées. »','« On ne gagne pas le cœur d’une dame en un jour. Revenez la voir, jour après jour. »','« Le bal de printemps approche. Dormez, et le lendemain viendra. »'];
+function anselmeTalk(){const A=NP('anselme');
+  return N(A,'« Ah, un lecteur ! Cela se voit à votre regard. »',[
+    C('Parler du roman',()=>N(A,'« On murmure que ce village sort tout droit d’un roman, La Rose et l’Épée. Et que ses pages changent quand quelqu’un s’écarte de l’histoire… Balivernes, sans doute. »')),
+    C('Demander un conseil',()=>{const h=HINTS[S.hint%HINTS.length];S.hint++;return N(A,h)}),
+    C('Au revoir',()=>null)])}
+const TALK={elise:eliseTalk,marthe:martheTalk,bastien:bastienTalk,leon:leonTalk,anselme:anselmeTalk};
+
+function homeMenu(){return N(null,'Votre petite maison au toit violet. Que voulez-vous faire ?',[
+  C('Changer de tenue',wardrobe),
+  C('Changer d’apparence',looksMenu),
+  S.day<5?C('Dormir jusqu’au lendemain',sleepNode):C('Se rendre au bal (fin du prototype)',()=>{setTimeout(showBal,60);return null}),
+  C('Ressortir',()=>null)],{fast:1})}
+function wardrobe(){return N(null,'Votre malle s’ouvre. Quelle tenue enfiler ?',Object.keys(OUTFITS).map(k=>C((k===S.outfit?'✓ ':'')+OUTFITS[k].name+' — '+OUTFITS[k].tags.join(', '),()=>{S.outfit=k;refreshPlayer();hud();
+  return N(null,`Vous enfilez : ${OUTFITS[k].name}. On vous percevra comme ${OUTFITS[k].tags.join(' et ')}.`,[C('Retour',homeMenu)])})).concat([C('Retour',homeMenu)]),{fast:1})}
+function looksMenu(){return N(null,`Le miroir vous renvoie votre reflet : cheveux ${HAIRS[S.hair][1]}, coupe ${STYLES[S.hstyle][1]}.`,[
+  C('Couleur de cheveux suivante',()=>{S.hair=(S.hair+1)%HAIRS.length;refreshPlayer();return looksMenu()}),
+  C('Coupe suivante',()=>{S.hstyle=(S.hstyle+1)%STYLES.length;refreshPlayer();return looksMenu()}),
+  C('Teint suivant',()=>{S.skin=(S.skin+1)%SKINS.length;refreshPlayer();return looksMenu()}),
+  C('Terminé',homeMenu)],{fast:1})}
+function sleepNode(){S.day++;S.eliseDone=false;S.gateOpen=false;S.roseToday=false;hud();flash();
+  const left=5-S.day;return N(null,left>0?`Vous dormez d’un sommeil sans rêves. Le soleil se lève sur le jour ${S.day}. Plus que ${left} jour${left>1?'s':''} avant le bal de printemps.`:'Le soleil se lève sur le jour 5. Le bal de printemps a lieu ce soir. Revenez chez vous quand vous serez prêt à vous y rendre.')}
+function roseAct(){if(S.items.rose)return N(null,'Vous avez déjà une rose sur vous.');if(S.roseToday)return N(null,'Vous avez déjà cueilli une rose aujourd’hui. Mieux vaut ne pas tenter le diable.');
+  S.items.rose=true;S.roseToday=true;hud();toast('Objet : rose blanche','gold');return N(null,'Vous cueillez une rose blanche. Son parfum est enivrant.')}
+function toupieAct(){S.toupieFound=true;S.items.toupie=true;hud();toast('Objet : toupie','gold');return N(null,'Entre les tiges, vous trouvez une petite toupie en bois peint. Quelqu’un doit la chercher.')}
+
+/* ---------- Moteur de dialogue ---------- */
+let dlg=null,modalOn=true,held=[];
+const pctx=$('dPort').getContext('2d');
+function setBusy(){document.body.classList.toggle('busy',!!dlg||modalOn)}
+function open(node){
+  if(!node){dlg=null;$('dlg').classList.remove('on');setBusy();return}
+  if(!dlg)held=[];
+  dlg={node,shown:node.fast?node.text.length:0,sel:0,vis:(node.choices||[]).filter(c=>!c.cond||c.cond()),ready:false};
+  $('dlg').classList.add('on');setBusy();
+  const w=node.who;
+  $('dName').textContent=w?w.name:'';$('dName').style.display=w?'':'none';
+  $('dPort').style.display=w?'':'none';
+  if(w){pctx.imageSmoothingEnabled=false;pctx.clearRect(0,0,64,64);pctx.drawImage(w.port,0,0)}
+  $('dText').className=w?'':'nar';$('dText').textContent='';$('dCh').innerHTML='';$('dMore').style.display='none';
+  typeTick(0);
+}
+function typeTick(dt){if(!dlg||dlg.ready)return;const L=dlg.node.text.length;dlg.shown=Math.min(L,dlg.shown+dt*75);$('dText').textContent=dlg.node.text.slice(0,Math.floor(dlg.shown));if(dlg.shown>=L)showChoices()}
+function showChoices(){dlg.ready=true;$('dText').textContent=dlg.node.text;
+  if(dlg.vis.length){$('dCh').innerHTML=dlg.vis.map((c,i)=>`<button class="ch${i===dlg.sel?' sel':''}" data-i="${i}">${esc(c.t)}</button>`).join('')}
+  else $('dMore').style.display='block'}
+function selMove(d){if(!dlg||!dlg.ready||!dlg.vis.length)return;dlg.sel=(dlg.sel+d+dlg.vis.length)%dlg.vis.length;[...$('dCh').children].forEach((b,i)=>b.classList.toggle('sel',i===dlg.sel))}
+function pick(i){const c=dlg.vis[i];if(!c)return;open(c.fn?c.fn():null)}
+function advance(confirm){if(!dlg)return;if(!dlg.ready){dlg.shown=dlg.node.text.length;showChoices();return}
+  if(dlg.vis.length){if(confirm)pick(dlg.sel);return}
+  open(dlg.node.next?dlg.node.next():null)}
+$('dCh').addEventListener('click',e=>{const b=e.target.closest('.ch');if(b){e.stopPropagation();pick(+b.dataset.i)}});
+$('dlg').addEventListener('click',()=>advance(false));
+
+/* ---------- Monde : déplacements et interactions ---------- */
+function occupied(x,y,self){for(const o of [player,...npcs]){if(o===self)continue;if((o.x===x&&o.y===y)||(o.moving&&o.tx===x&&o.ty===y))return true}return false}
+function walkable(x,y,self){if(x<0||y<0||x>=MW||y>=MH)return false;const t=map[y][x];if(SOLID.has(t))return false;if(t===T.GATE&&!S.gateOpen)return false;return !occupied(x,y,self)}
+function stepEnt(o,dt){if(!o.moving)return;o.prog+=dt*o.speed;if(o.prog>=1){o.x=o.tx;o.y=o.ty;o.moving=false;o.prog=0;o.step^=1;o.just=true}o.fx=o.x+(o.tx-o.x)*o.prog;o.fy=o.y+(o.ty-o.y)*o.prog}
+function startMove(o,d){const nx=o.x+DX[d],ny=o.y+DY[d];o.dir=d;if(walkable(nx,ny,o)){o.moving=true;o.tx=nx;o.ty=ny;o.prog=0;return true}return false}
+const heldDir=()=>held.length?held[held.length-1]:null;
+function target(){if(player.moving)return null;const x=player.x+DX[player.dir],y=player.y+DY[player.dir];
+  const n=npcs.find(n=>(n.x===x&&n.y===y)||(n.moving&&n.tx===x&&n.ty===y));if(n)return{npc:n,x:n.x,y:n.y};
+  const b=blds.find(b=>b.door.x===x&&b.door.y===y);if(b)return{x,y,fn:b.act};
+  if(x===15&&y===8&&!S.gateOpen)return{x,y,fn:()=>{NP('bastien').dir=2;return bastienTalk()}};
+  const t=map[y]&&map[y][x];
+  if(t===T.ROSE)return{x,y,fn:roseAct};
+  if(t===T.WATER)return{x,y,fn:()=>N(null,'L’eau de la fontaine est claire. Quelques pièces brillent au fond : les vœux d’autres figurants, sans doute.')};
+  if(t===T.BENCH)return{x,y,fn:()=>N(null,'Un banc de pierre, tiède de soleil. Le meilleur poste pour observer l’héroïne sans être vu.')};
+  if(x===27&&y===22&&!S.toupieFound)return{x,y,fn:toupieAct};
+  return null}
+function interact(){if(dlg||modalOn)return;const tg=target();if(!tg)return;
+  if(tg.npc){const n=tg.npc;if(n.moving){n.x=n.tx;n.y=n.ty;n.fx=n.x;n.fy=n.y;n.moving=false;n.prog=0}n.dir=OPP[player.dir];open(TALK[n.id]())}
+  else open(tg.fn())}
+function update(dt){
+  typeTick(dt);
+  stepEnt(player,dt);npcs.forEach(n=>stepEnt(n,dt));
+  const p=player;
+  if(!dlg&&!modalOn&&!p.moving){const d=heldDir();
+    if(d===null)p.turn=0;
+    else if(d!==p.dir&&!p.just){p.dir=d;p.turn=.09}
+    else if(p.turn>0)p.turn-=dt;
+    else startMove(p,d);
+  }
+  p.just=false;
+  for(const n of npcs){n.just=false;if(!n.wander||n.moving||dlg)continue;n.wt-=dt;if(n.wt>0)continue;n.wt=1.2+Math.random()*2.2;
+    const d=Math.floor(Math.random()*4),[x0,y0,x1,y1]=n.wander,nx=n.x+DX[d],ny=n.y+DY[d];n.dir=d;
+    if(Math.random()<.3||nx<x0||nx>x1||ny<y0||ny>y1)continue;startMove(n,d)}
+}
+
+/* ---------- Rendu ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let scale=3;
+function resize(){const dpr=Math.min(3,window.devicePixelRatio||1);cv.width=Math.floor(cv.clientWidth*dpr);cv.height=Math.floor(cv.clientHeight*dpr);
+  scale=Math.max(1,Math.floor(Math.min(cv.width/(TS*12),cv.height/(TS*10))));ctx.imageSmoothingEnabled=false}
+window.addEventListener('resize',resize);
+const fr=o=>o.frames[o.dir][o.moving?(o.prog<.5?(o.step?1:2):0):0];
+function draw(time){
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#244a2c';ctx.fillRect(0,0,cv.width,cv.height);
+  const s=scale,vw=cv.width/s,vh=cv.height/s,pcx=player.fx*16+8,pcy=player.fy*16+8,WW=MW*16,HH=MH*16;
+  const cx=WW<=vw?(WW-vw)/2:clamp(pcx-vw/2,0,WW-vw),cy=HH<=vh?(HH-vh)/2:clamp(pcy-vh/2,0,HH-vh);
+  ctx.setTransform(s,0,0,s,-Math.round(cx*s),-Math.round(cy*s));ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(ground,0,0);
+  const P=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+  for(let y=10;y<=12;y++)for(let x=14;x<=16;x++){const X=x*16,Y=y*16;P(X,Y,16,16,'#4e9ad3');for(let k=0;k<2;k++)P(X+((k*5+x*7)%10),Y+((k*8+Math.floor(time*5)+x*3)%16),5,1,'#86c9ef')}
+  P(222,158,52,3,'#b8b0a2');P(222,207,52,3,'#b8b0a2');P(222,158,3,52,'#b8b0a2');P(271,158,3,52,'#b8b0a2');P(225,161,46,1,'#3f7fb0');
+  P(244,178,8,11,'#d2cbbe');P(243,177,10,3,'#e9e3d8');
+  for(let i=0;i<6;i++){const a=(time*1.2+i/6)%1,dx=Math.sin(i*2.1)*7*a,dy=-Math.sin(a*Math.PI)*8+a*8;P(Math.round(248+dx),Math.round(177+dy),1,1,'#e3f4ff')}
+  {const X=240,Y=128;P(X,Y-4,3,20,'#5b566a');P(X+13,Y-4,3,20,'#5b566a');P(X,Y-5,3,1,'#f2cf78');P(X+13,Y-5,3,1,'#f2cf78');
+    if(!S.gateOpen){for(const bx of [4,7,10]){P(X+bx,Y,2,16,'#3c3748');P(X+bx,Y-1,2,1,'#e8c76a')}P(X+3,Y+3,10,2,'#3c3748');P(X+3,Y+11,10,2,'#3c3748')}
+    else{P(X+3,Y,2,14,'#3c3748');P(X+11,Y,2,14,'#3c3748')}}
+  if(!S.toupieFound&&(time*1.6)%1<.6){const X=27*16+8,Y=22*16+6;P(X,Y-2,1,5,'#ffffff');P(X-2,Y,5,1,'#ffffff')}
+  const list=statics.slice();
+  for(const o of [player,...npcs])list.push({k:o.fy+.2,img:fr(o),X:Math.round(o.fx*16),Y:Math.round(o.fy*16)-8});
+  list.sort((a,b)=>a.k-b.k);for(const e of list)ctx.drawImage(e.img,e.X,e.Y);
+  if(!dlg&&!modalOn){const tg=target();if(tg){const n=tg.npc,X=Math.round((n?n.fx:tg.x)*16)+6,Y=Math.round((n?n.fy:tg.y)*16)+(n?-15:-6)+Math.round(Math.sin(time*5)*1.5);
+    P(X,Y-1,4,6,'#24182b');P(X-1,Y,6,4,'#24182b');P(X+1,Y,2,4,'#ffffff');P(X,Y+1,4,2,'#ffffff')}}
+}
+
+/* ---------- Roman, bal, modales ---------- */
+function openModal(html){$('mCard').innerHTML=html;$('modal').classList.add('on');modalOn=true;held=[];setBusy();const b=$('mCard').querySelector('button');if(b)b.focus()}
+function closeModal(){$('modal').classList.remove('on');modalOn=false;setBusy()}
+const CANON='Au bal de printemps, Dame Élise de Valcourt accorde sa première danse au chevalier Aurèle. Sous les lustres du manoir, leurs regards se croisent et toute la cour comprend qu’un mariage se prépare. Élise, rougissante, accepte la rose rouge qu’il lui tend. Ce soir-là, personne ne remarque le figurant resté près de la fontaine.';
+const hsh=i=>(Math.imul(i+7,2654435761)>>>0)/4294967296;
+function showRoman(){if(dlg||modalOn)return;const d=div(),w=CANON.split(' '),torn=d>=.75,cut=torn?Math.floor(w.length*.45):w.length;
+  let t='';for(let i=0;i<cut;i++)t+=`<span class="${d>=.12&&hsh(i)<d?'blur':''}">${esc(w[i])}</span> `;
+  if(torn)t+='<span class="torn">Le reste de la page a été arraché.</span>';
+  const st=d<.12?'Le texte est parfaitement net. L’histoire suit son cours.':d<.45?'Certains mots se sont troublés…':d<.75?'La page est tachée, illisible par endroits.':'La suite n’est plus écrite.';
+  openModal(`<div class="page"><p class="bk">La Rose et l’Épée</p><h2>Chapitre 12 — Le bal de printemps</h2><p style="margin:0">${t}</p><p class="st">${st}</p></div>
+  <p class="sm" style="margin-top:12px">Plus vous vous écartez de l’histoire, moins vous pouvez la lire. Divergence actuelle : ${Math.round(d*100)} %.</p>
+  <button class="go" data-act="close">Refermer le livre</button>`)}
+function showBal(){const e=S.e;let h,t;
+  if(S.invited&&e.aff>=50){h='La première danse';t='Élise traverse la salle sous les regards stupéfaits et vous tend la main. La première danse, celle que le roman réservait au chevalier Aurèle, est la vôtre. Dans votre exemplaire, le chapitre 12 n’est plus qu’une page blanche.'}
+  else if(S.invited){h='Une danse volée';t='Grâce au carton d’Élise, vous entrez au bal. Elle danse d’abord avec Aurèle, comme prévu… puis vous accorde la troisième danse. Aurèle vous observe, les mâchoires serrées. L’histoire commence à vous échapper.'}
+  else if(e.aff<=-40){h='Le scandale';t='Vous tentez d’entrer au bal. Élise vous désigne à la garde, qui vous reconduit dehors sous les murmures. Ce scandale n’existait pas dans le roman.'}
+  else if(e.vis<20){h='Comme il était écrit';t='Depuis la rue, vous apercevez les fenêtres illuminées. Élise danse avec le chevalier Aurèle, exactement comme dans le roman. Personne ne sait que vous existez.'}
+  else{h='Un regard vers la fenêtre';t='Vous n’êtes pas invité. Élise danse avec Aurèle, comme prévu… mais entre deux pas, elle cherche quelqu’un des yeux du côté de la fenêtre.'}
+  openModal(`<p class="lede">Soir du jour 5 · le bal de printemps</p><h1 class="sm2">${h}</h1><p>${t}</p>
+  <div class="sum"><span>Visibilité d’Élise</span><b>${e.vis}</b><span>Affection</span><b>${e.aff}</b><span>Estime</span><b>${e.est}</b><span>Réputation au village</span><b>${S.rep}</b><span>Invitation</span><b>${S.invited?'oui':'non'}</b><span>Divergence du roman</span><b>${Math.round(div()*100)} %</b></div>
+  <p class="sm">Cinq fins possibles dans ce prototype. Essayez une autre approche : tenue, roses, quête de Léon, ou l’hostilité.</p>
+  <button class="go" data-act="replay">Rejouer depuis le début</button>`)}
+function reset(){S=fresh();Object.assign(player,{x:5,y:20,tx:5,ty:20,fx:5,fy:20,dir:0,moving:false,prog:0});
+  npcs.forEach(n=>{const[x,y,d]=n.home;Object.assign(n,{x,y,tx:x,ty:y,fx:x,fy:y,dir:d,moving:false,prog:0})});refreshPlayer();hud()}
+function flash(){$('fade').classList.add('on');setTimeout(()=>$('fade').classList.remove('on'),380)}
+$('modal').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(a==='replay')reset();closeModal()});
+$('bRoman').addEventListener('click',showRoman);
+$('bHud').addEventListener('click',()=>$('hud').classList.toggle('off'));
+
+/* ---------- Entrées clavier et tactiles ---------- */
+const KD={arrowdown:0,s:0,arrowup:1,z:1,w:1,arrowleft:2,q:2,a:2,arrowright:3,d:3};
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+  if(modalOn){if((k==='escape'||k==='enter'||k===' ')&&!e.repeat){const b=$('mCard').querySelector('[data-act]');if(b)b.click()}e.preventDefault();return}
+  if(dlg){if(k in KD&&KD[k]<2)selMove(KD[k]===0?1:-1);else if((k==='enter'||k===' '||k==='e')&&!e.repeat)advance(true);else if(k==='escape'&&dlg.ready&&!dlg.vis.length)advance(false);e.preventDefault();return}
+  if(k in KD){if(!held.includes(KD[k]))held.push(KD[k]);e.preventDefault()}
+  else if((k==='e'||k===' '||k==='enter')&&!e.repeat){interact();e.preventDefault()}
+  else if(k==='r')showRoman();else if(k==='j')$('hud').classList.toggle('off')});
+window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k in KD)held=held.filter(d=>d!==KD[k])});
+window.addEventListener('blur',()=>{held=[]});
+document.querySelectorAll('.pd').forEach(b=>{const d=+b.dataset.d,up=()=>{held=held.filter(x=>x!==d)};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}if(!held.includes(d))held.push(d)});
+  b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('contextmenu',e=>e.preventDefault())});
+$('abtn').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
+if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
+window.addEventListener('touchstart',()=>document.body.classList.add('touch'),{once:true,passive:true});
+
+/* ---------- Démarrage ---------- */
+{const a=$('artE').getContext('2d'),b=$('artP').getContext('2d');a.imageSmoothingEnabled=b.imageSmoothingEnabled=false;a.drawImage(NP('elise').frames[0][0],0,0,80,120);b.drawImage(player.frames[0][0],0,0,80,120)}
+if(innerWidth<720)$('hud').classList.add('off');
+resize();hud();setBusy();
+let last=performance.now();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);draw(t/1000);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
