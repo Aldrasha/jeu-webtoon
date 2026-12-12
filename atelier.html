@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atelier de sprites — Le Figurant</title>
+<meta name="claude:search" content="Outil qui transforme des skins à plat façon Minecraft, empilés en calques (corps, vêtements, cheveux), en sprites 2D vus de dessus pour les quatre directions avec animation de marche. On dépose des PNG de 64, 128 ou 256 pixels, on voit l'aperçu animé, la planche de sprites et les avertissements, on télécharge le gabarit et on essaie la tenue dans le jeu. Interface sombre façon atelier de pixel art.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1a0f19;--panel:#2b1428;--panel2:#3a1c36;--line:#6e3c5f;--ink:#fbeff5;--mute:#d8bccb;--rose:#f29bbd;--gold:#f2cf78;--teal:#79d3c4;--warn:#ffb36b;--err:#ff8a7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,a:focus-visible,label:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+h1,h2,h3{font-family:'Cormorant Garamond',serif;color:var(--gold);line-height:1.05;margin:0}
+.sm{font-size:13px;color:var(--mute)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:800;display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--rose)}
+.btn.pri{background:var(--rose);color:#2a1424;border-color:var(--rose)}
+.chk{background-color:#4a2a45;background-image:conic-gradient(#563251 25%,transparent 0 50%,#563251 0 75%,transparent 0);background-size:16px 16px}
+.chk.light{background-color:#e9e2ec;background-image:conic-gradient(#d8cfdc 25%,transparent 0 50%,#d8cfdc 0 75%,transparent 0)}
+.chk.grass{background:#6cbf5a}
+canvas,img.px{image-rendering:pixelated}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-top:18px;padding-bottom:18px}
+header h1{font-size:44px}
+header p{margin:4px 0 0;color:var(--rose);font-weight:800}
+</style>
+<header><div class="wrap"><div><h1>Atelier de sprites</h1><p>Un skin à plat façon Minecraft, et le jeu en tire toutes les directions et les pas.</p></div><a class="btn" href="index.html">← Retour au jeu</a></div></header>
+
+<style>
+main.wrap{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;padding-top:20px;padding-bottom:28px}
+@media(max-width:900px){main.wrap{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.panel+.panel{margin-top:16px}
+.panel h2{font-size:26px;margin-bottom:10px}
+.drop{display:grid;place-items:center;text-align:center;min-height:120px;border:2px dashed var(--line);border-radius:14px;padding:14px;cursor:pointer;background:var(--panel2);font-weight:700}
+.drop.over{border-color:var(--rose);background:#4a2445}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.layers{display:grid;gap:8px;margin-top:12px}
+.ly{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;background:var(--panel2);border-radius:12px;padding:8px}
+.ly canvas{width:56px;height:56px;border-radius:8px}
+.ly .nm{font-weight:800;overflow-wrap:anywhere}
+.ly .ms{font-size:12px;line-height:1.35}
+.ly .ms .w{color:var(--warn)}.ly .ms .e{color:var(--err)}.ly .ms .i{color:var(--mute)}
+.ly .ac{display:flex;gap:6px;grid-column:1/-1;justify-content:flex-end}
+.ib{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:800}
+.ly.off{opacity:.5}
+.opt{display:grid;gap:10px;margin-top:4px}
+.opt label{display:flex;gap:10px;align-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;font-weight:700}
+.seg button.on{background:var(--rose);color:#2a1424;border-color:var(--rose)}
+select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:0 10px;font-size:16px}
+</style>
+<main class="wrap">
+<div>
+  <section class="panel">
+    <h2>Calques</h2>
+    <label class="drop" id="drop"><input type="file" id="file" accept="image/png" multiple><span>Déposez vos skins PNG ici<br><span class="sm">ou touchez pour choisir · 64, 128 ou 256 px · un fichier par calque</span></span></label>
+    <div class="row"><select id="ex" aria-label="Exemple"><option value="elise">Exemple : Élise (corps, robe, cheveux)</option><option value="garde">Exemple : le garde (6 calques)</option><option value="cour">Exemple : habit de cour</option><option value="vide">Corps seul (pour dessiner par-dessus)</option></select><button class="btn" id="exLoad">Charger</button></div>
+    <p class="sm" style="margin:8px 0 0">L’ordre compte : le calque du bas est dessiné en premier. Corps, puis vêtements, puis cheveux, puis chapeaux.</p>
+    <div class="layers" id="layers"></div>
+  </section>
+  <section class="panel">
+    <h2>Réglages</h2>
+    <div class="opt">
+      <div><div class="sm">Modèle de bras</div><div class="seg" id="slim"><button data-v="0" class="on">Classique · 4 px</button><button data-v="1">Fins · 3 px</button></div></div>
+      <label><input type="checkbox" id="outline" checked> Contour sombre autour du personnage</label>
+      <div><div class="sm">Fond de l’aperçu</div><div class="seg" id="bg"><button data-v="grass" class="on">Herbe</button><button data-v="" >Damier sombre</button><button data-v="light">Damier clair</button></div></div>
+      <div><div class="sm">Zoom</div><div class="seg" id="zoom"><button data-v="2">×2</button><button data-v="3" class="on">×3</button><button data-v="4">×4</button><button data-v="6">×6</button></div></div>
+    </div>
+  </section>
+</div>
+
+<style>
+.stage{border-radius:16px;padding:18px 10px;display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:flex-end;min-height:280px}
+.stage figure{margin:0;text-align:center}
+.stage figcaption{font-size:13px;font-weight:800;color:#2a1424;background:rgba(255,255,255,.75);border-radius:999px;padding:1px 10px;display:inline-block;margin-top:6px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:640px){.two{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--panel2);border-radius:14px;padding:12px}
+.box h3{font-size:20px;margin-bottom:8px}
+.scroll{overflow:auto}
+#sheetImg,#skinView,#tplView{display:block;max-width:100%;height:auto;border-radius:8px}
+.save{margin-top:10px;font-size:13px;color:var(--mute)}
+.msg{margin-top:10px;font-weight:700;color:var(--teal);min-height:1.5em}
+</style>
+<div>
+  <section class="panel">
+    <div class="row" style="margin:0 0 10px;justify-content:space-between"><h2 style="margin:0">Aperçu en jeu</h2><button class="btn" id="play">Pause</button></div>
+    <div class="stage chk grass" id="stage"></div>
+    <p class="sm" id="dims" style="margin:10px 0 0"></p>
+    <div class="two">
+      <div class="box"><h3>Planche de sprites</h3><p class="sm" style="margin:0 0 8px">Lignes : bas, haut, gauche, droite · colonnes : repos, pas A, pas B.</p><div class="scroll chk"><img id="sheetImg" class="px" alt="Planche de sprites générée"></div><div class="row"><button class="btn pri" id="dlSheet">Télécharger la planche</button></div></div>
+      <div class="box"><h3>Skin fusionné</h3><p class="sm" style="margin:0 0 8px">Tous les calques visibles réunis en un seul skin.</p><div class="chk"><canvas id="skinView" width="256" height="256"></canvas></div><div class="row"><button class="btn" id="dlSkin">Télécharger le skin</button></div></div>
+    </div>
+    <p class="save">Si un téléchargement ne démarre pas (dans l’aperçu de Claude, par exemple), ouvrez l’atelier depuis le lien GitHub, ou faites un clic droit sur l’image puis « Enregistrer l’image sous ».</p>
+  </section>
+
+  <section class="panel">
+    <h2>Essayer dans le jeu</h2>
+    <p style="margin:0 0 10px">La tenue rejoint l’armoire de votre maison, sous le nom choisi. Si elle ne contient pas de tête, le jeu garde la coiffure et le visage du joueur.</p>
+    <div class="row"><input id="nom" value="Tenue de l’atelier" aria-label="Nom de la tenue" style="min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;flex:1;min-width:180px;font-size:16px">
+    <select id="tag" aria-label="Étiquette sociale"><option value="roturier">Étiquette : roturier</option><option value="bourgeois" selected>Étiquette : bourgeois</option><option value="noble">Étiquette : noble</option></select>
+    <button class="btn pri" id="tryGame">Envoyer dans le jeu</button></div>
+    <p class="msg" id="tryMsg"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Gabarit à dessiner</h2>
+    <p style="margin:0 0 10px">Chaque couleur est une partie du corps, chaque rectangle une face. Les zones claires sont la surcouche (veste, manches, chapeau…), exactement comme dans Minecraft : les éditeurs de skins habituels, comme Blockbench, fonctionnent tels quels, avec leur aperçu 3D.</p>
+    <div class="row"><select id="tplSize" aria-label="Taille du gabarit"><option value="1">64 × 64</option><option value="2" selected>128 × 128 (HD ×2, conseillé)</option><option value="4">256 × 256 (HD ×4)</option><option value="8">512 × 512 (version annotée)</option></select><button class="btn" id="dlTpl">Télécharger le gabarit</button></div>
+    <div class="chk" style="margin-top:12px;border-radius:10px"><canvas id="tplView" width="512" height="512"></canvas></div>
+    <p class="sm">Av avant · Ar arrière · D côté droit · G côté gauche · H dessus · B dessous. « Droit » et « gauche » sont ceux du personnage.</p>
+  </section>
+</div>
+</main>
+
+<style>
+.how{background:var(--panel);border-top:1px solid var(--line)}
+.how .wrap{padding-top:22px;padding-bottom:30px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
+.how h2{font-size:28px;grid-column:1/-1}
+.how h3{font-size:21px;margin-bottom:6px}
+.how p{margin:0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;grid-column:1/-1}
+.steps div{background:var(--panel2);border-radius:14px;padding:12px}
+.steps b{display:block;color:var(--rose)}
+</style>
+<section class="how"><div class="wrap">
+  <h2>Comment ça marche</h2>
+  <div class="steps">
+    <div><b>Le skin</b>Chaque partie du corps est une boîte dépliée : 6 faces à plat.</div>
+    <div><b>Les vues</b>Face de dos ou de face, côté droit ou gauche : on recopie les faces correspondantes, au pixel près.</div>
+    <div><b>Le dessus de la tête</b>Une bande du dessus donne l’effet de vue plongeante.</div>
+    <div><b>Les pas</b>Jambes et bras se décalent d’un ou deux pixels pour l’animation de marche.</div>
+  </div>
+  <div><h3>Pas de redimensionnement</h3><p>Les pixels d’Arthy sont recopiés tels quels, sans lissage ni déformation. En 128 × 128, un personnage mesure 34 × 73 pixels, contour et ombre compris.</p></div>
+  <div><h3>Un calque par vêtement</h3><p>Corps, chemise, pantalon, robe, cheveux, chapeau : chaque fichier ne remplit que ses zones et laisse le reste transparent. Le jeu les empile, comme une poupée de papier.</p></div>
+  <div><h3>Limite à connaître</h3><p>La silhouette reste celle des boîtes : une jupe évasée ou des cheveux qui dépassent des épaules ne peuvent pas sortir du gabarit. Si le besoin se confirme, on ajoutera des zones dédiées.</p></div>
+</div></section>
+
+<script src="js/sprites.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),K=SkinKit;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let layers=[],slim=false,outline=true,zoom=3,gen=null,playing=true,tick=0;
+const EX={
+  elise:{slim:true,ls:[['corps-femme',['body',{skin:'#f8dfca',eyes:'#4f8fc0',femme:1}]],['robe-bleue',['dress',{color:'#a8d0ee',trim:'#ffffff'}]],['cheveux-longs-blonds',['hair',{color:'#f0c46e',style:'long'}]]]},
+  garde:{slim:false,ls:[['corps-homme',['body',{skin:'#d7a07a',eyes:'#5b4a3a'}]],['tunique-grise',['top',{style:'tunique',color:'#4b4a57',trim:'#6b6a77'}]],['pantalon-gris',['bottom',{color:'#4b4a57',shoes:'#2b2a33'}]],['tabard-bleu',['tabard',{color:'#3e59a2',trim:'#f0cf7a'}]],['cheveux-courts-bruns',['hair',{color:'#3d2617',style:'court'}]],['casque',['helmet',{color:'#a3acb8'}]]]},
+  cour:{slim:false,ls:[['corps-homme',['body',{skin:'#f6d7bd',eyes:'#5a7fb8'}]],['habit-de-cour',['top',{style:'habit',color:'#7d1f43',trim:'#f2d27c'}]],['culotte-blanche',['bottom',{color:'#efe8dc',shoes:'#22182a'}]],['cheveux-courts-bruns',['hair',{color:'#3d2617',style:'court'}]]]},
+  vide:{slim:false,ls:[['corps-homme',['body',{skin:'#f6d7bd',eyes:'#5a7fb8'}]]]}
+};
+function loadExample(k){const e=EX[k];slim=e.slim;setSeg('slim',slim?'1':'0');layers=e.ls.map(([name,[p,o]])=>({name:name+'.png',canvas:K.paint[p](Object.assign({slim},o)),visible:true}));refresh()}
+function setSeg(id,v){[...$(id).children].forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+
+function renderLayers(){
+  $('layers').innerHTML=layers.map((l,i)=>{const v=K.validate(l.canvas,slim);l.ok=!v.errors.length;
+    const ms=[...v.errors.map(t=>`<div class="e">${esc(t)}</div>`),...v.warnings.map(t=>`<div class="w">${esc(t)}</div>`),...v.info.map(t=>`<div class="i">${esc(t)}</div>`)].join('');
+    return `<div class="ly${l.visible?'':' off'}"><canvas width="64" height="64" data-th="${i}" class="chk"></canvas><div><div class="nm">${esc(l.name)}</div><div class="ms">${ms}</div></div>
+    <div class="ac"><button class="ib" data-a="vis" data-i="${i}" aria-label="${l.visible?'Masquer':'Afficher'} ${esc(l.name)}">${l.visible?'◉':'○'}</button><button class="ib" data-a="up" data-i="${i}" aria-label="Monter">↑</button><button class="ib" data-a="down" data-i="${i}" aria-label="Descendre">↓</button><button class="ib" data-a="del" data-i="${i}" aria-label="Retirer">✕</button></div></div>`}).join('')||'<p class="sm">Aucun calque. Déposez un skin ou chargez un exemple.</p>';
+  document.querySelectorAll('[data-th]').forEach(c=>{const l=layers[+c.dataset.th],x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(l.canvas,0,0,64,64)})}
+
+function refresh(){
+  renderLayers();
+  const vis=layers.filter(l=>l.visible&&l.ok).map(l=>l.canvas);
+  if(!vis.length){gen=null;$('stage').innerHTML='<p class="sm" style="color:#2a1424;font-weight:800">Rien à afficher.</p>';$('sheetImg').removeAttribute('src');$('skinView').getContext('2d').clearRect(0,0,256,256);$('dims').textContent='';return}
+  const skin=K.compose(vis);gen=K.generate(skin,{slim,outline});gen.skin=skin;
+  const sv=$('skinView').getContext('2d');sv.imageSmoothingEnabled=false;sv.clearRect(0,0,256,256);sv.drawImage(skin,0,0,256,256);
+  $('sheetImg').src=K.sheet(gen).toDataURL();$('sheetImg').style.width=(gen.W*3*2)+'px';
+  const names=['Bas','Haut','Gauche','Droite'];
+  $('stage').innerHTML=names.map((n,d)=>`<figure><canvas data-d="${d}" width="${gen.W}" height="${gen.H}" style="width:${gen.W*zoom}px;height:${gen.H*zoom}px"></canvas><figcaption>${n}</figcaption></figure>`).join('');
+  $('dims').textContent=`Skin ${skin.width}×${skin.height} · sprite ${gen.W}×${gen.H} px · ${vis.length} calque(s) visible(s)`;
+  drawFrames()}
+const SEQ=[0,1,0,2];
+function drawFrames(){if(!gen)return;const f=playing?SEQ[tick%4]:0;document.querySelectorAll('#stage canvas').forEach(c=>{const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.drawImage(gen.frames[+c.dataset.d][f],0,0)})}
+setInterval(()=>{if(playing){tick++;drawFrames()}},200);
+
+function addFiles(files){[...files].forEach(f=>{if(!/png$/i.test(f.type)&&!/\.png$/i.test(f.name))return;const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{const c=K.mk(img.width,img.height);c.getContext('2d').drawImage(img,0,0);URL.revokeObjectURL(url);layers.push({name:f.name,canvas:c,visible:true});refresh()};img.src=url})}
+$('file').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+const dz=$('drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
+dz.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+$('layers').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,a=b.dataset.a;
+  if(a==='vis')layers[i].visible=!layers[i].visible;
+  if(a==='del')layers.splice(i,1);
+  if(a==='up'&&i>0)[layers[i-1],layers[i]]=[layers[i],layers[i-1]];
+  if(a==='down'&&i<layers.length-1)[layers[i+1],layers[i]]=[layers[i],layers[i+1]];
+  refresh()});
+$('exLoad').addEventListener('click',()=>loadExample($('ex').value));
+$('slim').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;slim=b.dataset.v==='1';setSeg('slim',b.dataset.v);refresh();drawTpl()});
+$('outline').addEventListener('change',e=>{outline=e.target.checked;refresh()});
+$('bg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setSeg('bg',b.dataset.v);$('stage').className='stage chk'+(b.dataset.v?' '+b.dataset.v:'')});
+$('zoom').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;zoom=+b.dataset.v;setSeg('zoom',b.dataset.v);refresh()});
+$('play').addEventListener('click',()=>{playing=!playing;$('play').textContent=playing?'Pause':'Lecture';drawFrames()});
+
+function download(canvas,name){try{const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){}}
+$('dlSheet').addEventListener('click',()=>{if(gen)download(K.sheet(gen),'planche-sprites.png')});
+$('dlSkin').addEventListener('click',()=>{if(gen)download(gen.skin,'skin-fusionne.png')});
+function drawTpl(){const u=+$('tplSize').value,t=K.template(Math.max(u,1),slim),v=$('tplView'),x=v.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,512,512);x.drawImage(t,0,0,512,512);return t}
+$('tplSize').addEventListener('change',drawTpl);
+$('dlTpl').addEventListener('click',()=>{const u=+$('tplSize').value;download(K.template(u,slim),'gabarit-'+(64*u)+(slim?'-bras-fins':'')+'.png')});
+
+$('tryGame').addEventListener('click',()=>{if(!gen){$('tryMsg').textContent='Ajoutez au moins un calque visible.';return}
+  const data={png:gen.skin.toDataURL('image/png'),slim,tag:$('tag').value,nom:$('nom').value.trim()||'Tenue de l’atelier',t:Date.now()};
+  try{localStorage.setItem('figurant.atelier',JSON.stringify(data));$('tryMsg').textContent='C’est dans l’armoire ! Retournez au jeu, rentrez chez vous et ouvrez l’armoire.'}
+  catch(e){$('tryMsg').textContent='Ce navigateur bloque le stockage local ici : ouvrez l’atelier depuis le lien GitHub pour utiliser cette fonction.'}});
+
+loadExample('elise');drawTpl();
+}
+</script>
+</body>
+</html>
