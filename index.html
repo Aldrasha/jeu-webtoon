@@ -20,21 +20,24 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
 </head>
 <body>
 <style>
-#cv{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
-.top{position:fixed;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;pointer-events:none}
-.top>*{pointer-events:auto}
+#game{position:fixed;top:var(--top,0px);bottom:var(--bot,0px);left:var(--l,0px);right:var(--r,0px);background:#140a12}
+#cv{width:100%;height:100%;display:block;image-rendering:pixelated}
+.top{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--bg);border-bottom:1px solid var(--line);z-index:7}
+@media(max-width:560px){.top{gap:6px;padding:6px 8px}.top .btn{padding:0 10px;font-size:14px}.top .chip{font-size:13px;padding:6px 10px}}
 .chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .btn{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;font-weight:800;display:inline-flex;align-items:center;color:var(--ink);text-decoration:none}
 .btn:hover{border-color:var(--rose)}
 .sp{flex:1}
 </style>
-<canvas id="cv"></canvas>
-<div class="top"><span class="chip" id="day">Jour 1/5</span><span class="sp"></span><button class="btn" id="bSac">Sac</button><button class="btn" id="bRoman">Roman</button><button class="btn" id="bHud">Jauges</button><a class="btn" href="atelier.html" id="bAtelier">Atelier</a></div>
+<div id="game"><canvas id="cv"></canvas></div>
+<div class="top" id="topbar"><span class="chip" id="day">Jour 1/5</span><span class="sp"></span><button class="btn" id="bSac">Sac</button><button class="btn" id="bRoman">Roman</button><button class="btn" id="bHud">Jauges</button><a class="btn" href="atelier.html" id="bAtelier">Atelier</a></div>
 
 <style>
-#hud{position:fixed;top:66px;left:12px;width:258px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px 14px;font-size:13px}
+#hud{position:fixed;top:calc(var(--top,0px) + 8px);left:calc(var(--l,0px) + 10px);width:258px;max-width:calc(100% - 20px);max-height:calc(100% - var(--top,0px) - var(--bot,0px) - 16px);overflow:auto;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px 14px;font-size:13px}
 #hud.off{display:none}
 #hud h3{font:700 20px/1.1 'Cormorant Garamond',serif;margin:0;color:var(--gold)}
+.hh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#hudX{width:44px;height:44px;flex:none;margin:-6px -6px 0 0;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:18px}
 .sec{margin:12px 0 4px;font-weight:800;font-size:14px;display:flex;justify-content:space-between;gap:8px}
 .sec span{font-weight:600;color:var(--mute);font-size:12px}
 .g{margin:6px 0}
@@ -48,8 +51,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
 .tags{color:var(--teal);font-weight:700;text-align:right}
 </style>
 <aside id="hud">
-  <h3>Jauges de test</h3>
-  <p class="sm">Cachées dans le vrai jeu.</p>
+  <div class="hh"><div><h3>Jauges de test</h3><p class="sm">Cachées dans le vrai jeu.</p></div><button id="hudX" aria-label="Fermer les jauges">✕</button></div>
   <div class="sec">Dame Élise <span id="eDone">disponible</span></div>
   <div class="g"><div class="l"><span>Visibilité</span><b id="vVis">0</b></div><div class="bar" id="bVis"><i></i></div></div>
   <div class="g"><div class="l"><span>Affection</span><b id="vAff">0</b></div><div class="bar c" id="bAff"><i class="n"></i><i class="p"></i></div></div>
@@ -63,7 +65,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
 </aside>
 
 <style>
-#toasts{position:fixed;top:66px;left:50%;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;pointer-events:none;z-index:5}
+#toasts{position:fixed;top:calc(var(--top,0px) + 8px);left:50%;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;pointer-events:none;z-index:5}
 .toast{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-weight:800;font-size:14px;white-space:nowrap;animation:tst 2.4s forwards}
 .toast.up{color:var(--rose)}.toast.down{color:#ff9e8c}.toast.gold{color:var(--gold)}
 @keyframes tst{0%{opacity:0;transform:translateY(-6px)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
@@ -92,12 +94,13 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
 <div id="dlg"><canvas id="dPort" width="64" height="64"></canvas><div class="dm"><div id="dName"></div><p id="dText"></p><div id="dCh"></div></div><span id="dMore">▼</span></div>
 
 <style>
-#pad{position:fixed;left:14px;bottom:20px;display:none;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);z-index:3}
+#pad{position:fixed;left:14px;bottom:18px;display:none;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);z-index:3}
 .pd{background:rgba(36,17,34,.72);border:1px solid var(--line);border-radius:14px;font-size:20px;touch-action:none}
 .pd:active{background:rgba(242,155,189,.35)}
 .pu{grid-area:1/2}.pl{grid-area:2/1}.pr{grid-area:2/3}.pdn{grid-area:3/2}
-#abtn{position:fixed;right:22px;bottom:44px;width:80px;height:80px;border-radius:50%;display:none;background:var(--rose);color:#2a1424;font-weight:800;font-size:26px;border:3px solid rgba(255,255,255,.25);touch-action:none;z-index:3}
+#abtn{position:fixed;right:22px;bottom:62px;width:80px;height:80px;border-radius:50%;display:none;background:var(--rose);color:#2a1424;font-weight:800;font-size:26px;border:3px solid rgba(255,255,255,.25);touch-action:none;z-index:3}
 body.touch #pad{display:grid}body.touch #abtn{display:block}
+body.touch.land #pad{left:10px;bottom:14px}body.touch.land #abtn{right:22px;bottom:30px}
 body.busy #pad,body.busy #abtn{visibility:hidden}
 </style>
 <div id="pad"><button class="pd pu" data-d="1" aria-label="Haut">▲</button><button class="pd pl" data-d="2" aria-label="Gauche">◀</button><button class="pd pr" data-d="3" aria-label="Droite">▶</button><button class="pd pdn" data-d="0" aria-label="Bas">▼</button></div>
@@ -359,7 +362,7 @@ function hud(){const e=S.e,o=outfit(S.outfit);
   $('objets').textContent=Object.keys(ITEMS).filter(has).map(id=>ITEMS[id].nom+(S.inv[id]>1?' ×'+S.inv[id]:'')).join(', ')||'—';
   $('vDiv').textContent=Math.round(div()*100)+' %';
   $('eDone').textContent=S.eliseDone?'déjà vue aujourd’hui':'disponible';
-  $('day').textContent=S.day<5?`Jour ${S.day}/5 · bal le soir du jour 5`:'Jour 5 · le bal est ce soir'}
+  const narrow=innerWidth<560;$('day').textContent=S.day<5?(narrow?`Jour ${S.day}/5`:`Jour ${S.day}/5 · bal le soir du jour 5`):(narrow?'Jour 5 · bal ce soir':'Jour 5 · le bal est ce soir')}
 
 /* ---------- Dialogues : texte, choix, conditions, effets ---------- */
 const N=(who,text,choices,o)=>Object.assign({who,text,choices},o||{});
@@ -531,7 +534,10 @@ function update(dt){
 const cv=$('cv'),ctx=cv.getContext('2d');let scale=2;
 function resize(){const dpr=Math.min(3,window.devicePixelRatio||1);cv.width=Math.floor(cv.clientWidth*dpr);cv.height=Math.floor(cv.clientHeight*dpr);
   scale=Math.max(1,Math.floor(Math.min(cv.width/(TS*12),cv.height/(TS*9))));ctx.imageSmoothingEnabled=false}
-window.addEventListener('resize',resize);
+function layout(){const touch=document.body.classList.contains('touch'),land=innerWidth>innerHeight;document.body.classList.toggle('land',touch&&land);
+  let b=0,l=0,r=0;if(touch){if(land){l=192;r=132}else b=212}
+  const st=document.documentElement.style;st.setProperty('--top',$('topbar').offsetHeight+'px');st.setProperty('--bot',b+'px');st.setProperty('--l',l+'px');st.setProperty('--r',r+'px');resize();if(S)hud()}
+window.addEventListener('resize',layout);
 const frameOf=o=>o.frames[o.dir][o.moving?(o.prog<.5?(o.step?1:2):0):0];
 function draw(time){
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=M===I?'#140a12':'#244a2c';ctx.fillRect(0,0,cv.width,cv.height);
@@ -597,6 +603,7 @@ $('modal').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
 $('bRoman').addEventListener('click',showRoman);
 $('bSac').addEventListener('click',()=>{if(!modalOn)showInv()});
 $('bHud').addEventListener('click',()=>$('hud').classList.toggle('off'));
+$('hudX').addEventListener('click',()=>$('hud').classList.add('off'));
 
 /* ---------- Entrées clavier et tactiles ---------- */
 const KD={arrowdown:0,s:0,arrowup:1,z:1,w:1,arrowleft:2,q:2,a:2,arrowright:3,d:3};
@@ -614,14 +621,14 @@ document.querySelectorAll('.pd').forEach(b=>{const d=+b.dataset.d,up=()=>{held=h
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('contextmenu',e=>e.preventDefault())});
 $('abtn').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
 if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
-window.addEventListener('touchstart',()=>document.body.classList.add('touch'),{once:true,passive:true});
+window.addEventListener('touchstart',()=>{if(!document.body.classList.contains('touch')){document.body.classList.add('touch');layout()}},{once:true,passive:true});
 
 /* ---------- Démarrage ---------- */
 const fresh=()=>({genre:'h',day:1,outfit:'roturier',hair:0,hstyle:0,skin:0,rep:0,inv:{},gifts:{},quest:'none',gateOpen:false,roseToday:false,brToday:false,eliseDone:false,invited:false,hint:0,toupieFound:false,sonnets:false,e:{vis:0,aff:0,est:0}});
 S=fresh();
 loadAtelier();refreshPlayer();drawIntro();
 if(innerWidth<720)$('hud').classList.add('off');
-resize();hud();setBusy();
+layout();hud();setBusy();
 let last=performance.now();
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);draw(t/1000);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
